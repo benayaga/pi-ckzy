@@ -1,0 +1,216 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  CUSTOMER
+  MERCHANT
+  ADMIN
+}
+
+enum OrderStatus {
+  PLACED
+  CONFIRMED
+  PREPARING
+  READY
+  PICKED_UP
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  CAPTURED
+  FAILED
+  REFUNDED
+}
+
+model User {
+  id            String               @id @default(uuid())
+  phone         String               @unique
+  name          String?
+  email         String?
+  role          Role                 @default(CUSTOMER)
+  isActive      Boolean              @default(true)
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  orders        Order[]
+  staff         MerchantStaff[]
+  pushTokens    PushToken[]
+  statusChanges OrderStatusHistory[]
+}
+
+model PushToken {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expoToken String   @unique
+  platform  String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model Merchant {
+  id             String           @id @default(uuid())
+  name           String
+  slug           String           @unique
+  description    String?
+  logoUrl        String?
+  coverImageUrl  String?
+  cuisineType    String?
+  isVegOnly      Boolean          @default(false)
+  isActive       Boolean          @default(false)
+  isOnline       Boolean          @default(false)
+  commissionRate Decimal          @default(8.00) @db.Decimal(5, 2)
+  avgPrepTime    Int              @default(20)
+  rating         Decimal?         @default(0.00) @db.Decimal(3, 2)
+  totalOrders    Int              @default(0)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  location       MerchantLocation?
+  categories     Category[]
+  catalogItems   CatalogItem[]
+  orders         Order[]
+  staff          MerchantStaff[]
+  pickupWindows  PickupWindow[]
+}
+
+model MerchantLocation {
+  id           String   @id @default(uuid())
+  merchantId   String   @unique
+  merchant     Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  addressLine1 String
+  addressLine2 String?
+  area         String
+  city         String   @default("Hyderabad")
+  pincode      String
+  latitude     Decimal  @db.Decimal(10, 8)
+  longitude    Decimal  @db.Decimal(11, 8)
+  landmark     String?
+  createdAt    DateTime @default(now())
+}
+
+model MerchantStaff {
+  id         String   @id @default(uuid())
+  merchantId String
+  merchant   Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  role       String   @default("staff")
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  @@unique([merchantId, userId])
+}
+
+model Category {
+  id         String      @id @default(uuid())
+  merchantId String
+  merchant   Merchant    @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  name       String
+  sortOrder  Int         @default(0)
+  isActive   Boolean     @default(true)
+  createdAt  DateTime    @default(now())
+  items      CatalogItem[]
+}
+
+model CatalogItem {
+  id          String      @id @default(uuid())
+  merchantId  String
+  merchant    Merchant    @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  categoryId  String?
+  category    Category?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  name        String
+  description String?
+  price       Decimal     @db.Decimal(10, 2)
+  imageUrl    String?
+  isVeg       Boolean     @default(true)
+  isAvailable Boolean     @default(true)
+  prepTime    Int?
+  sortOrder   Int         @default(0)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  orderItems  OrderItem[]
+}
+
+model Order {
+  id                  String               @id @default(uuid())
+  orderNumber         String               @unique
+  customerId          String
+  customer            User                 @relation(fields: [customerId], references: [id])
+  merchantId          String
+  merchant            Merchant             @relation(fields: [merchantId], references: [id])
+  status              OrderStatus          @default(PLACED)
+  subtotal            Decimal              @db.Decimal(10, 2)
+  tax                 Decimal              @default(0) @db.Decimal(10, 2)
+  platformFee         Decimal              @default(0) @db.Decimal(10, 2)
+  total               Decimal              @db.Decimal(10, 2)
+  pickupTime          DateTime
+  specialInstructions String?
+  cancellationReason  String?
+  cancelledBy         String?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  items               OrderItem[]
+  payment             Payment?
+  statusHistory       OrderStatusHistory[]
+}
+
+model OrderItem {
+  id            String       @id @default(uuid())
+  orderId       String
+  order         Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  catalogItemId String?
+  catalogItem   CatalogItem? @relation(fields: [catalogItemId], references: [id], onDelete: SetNull)
+  name          String
+  price         Decimal      @db.Decimal(10, 2)
+  quantity      Int          @default(1)
+  subtotal      Decimal      @db.Decimal(10, 2)
+  notes         String?
+}
+
+model OrderStatusHistory {
+  id         String      @id @default(uuid())
+  orderId    String
+  order      Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  fromStatus OrderStatus?
+  toStatus   OrderStatus
+  changedBy  String?
+  user       User?       @relation(fields: [changedBy], references: [id])
+  notes      String?
+  createdAt  DateTime    @default(now())
+}
+
+model Payment {
+  id                String        @id @default(uuid())
+  orderId           String        @unique
+  order             Order         @relation(fields: [orderId], references: [id])
+  razorpayOrderId   String?
+  razorpayPaymentId String?
+  razorpaySignature String?
+  amount            Decimal       @db.Decimal(10, 2)
+  currency          String        @default("INR")
+  status            PaymentStatus @default(PENDING)
+  method            String?
+  refundAmount      Decimal?      @db.Decimal(10, 2)
+  refundReason      String?
+  refundedAt        DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+}
+
+model PickupWindow {
+  id               String   @id @default(uuid())
+  merchantId       String
+  merchant         Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  dayOfWeek        Int
+  openTime         String
+  closeTime        String
+  maxOrdersPerSlot Int      @default(5)
+  isActive         Boolean  @default(true)
+}

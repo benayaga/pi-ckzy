@@ -1,0 +1,26 @@
+{
+  "name": "pickzy",
+  "private": true,
+  "workspaces": [
+    "backend",
+    "admin",
+    "packages/*",
+    "mobile/packages/*",
+    "mobile/apps/customer",
+    "mobile/apps/merchant"
+  ],
+  "scripts": {
+    "dev": "turbo run dev --parallel",
+    "dev:backend": "npm run dev --workspace @pickzy/backend",
+    "dev:admin": "npm run dev --workspace @pickzy/admin",
+    "dev:customer": "npm run dev --workspace @pickzy/customer-app",
+    "dev:merchant": "npm run dev --workspace @pickzy/merchant-app",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck"
+  },
+  "devDependencies": {
+    "turbo": "^2.0.0"
+  },
+  "packageManager": "npm@10.8.2"
+}

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "tasks": {
+    "build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        "dist/**",
+        ".next/**",
+        "build/**"
+      ]
+    },
+    "@pickzy/customer-app#build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        "mobile/apps/customer/dist/**"
+      ]
+    },
+    "@pickzy/merchant-app#build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        "mobile/apps/merchant/dist/**"
+      ]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "lint": {},
+    "typecheck": {
+      "dependsOn": [
+        "^typecheck"
+      ]
+    },
+    "@pickzy/admin#build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        "admin/.next/**"
+      ]
+    }
+  }
+}
